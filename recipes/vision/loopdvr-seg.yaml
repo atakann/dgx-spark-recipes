@@ -1,0 +1,10 @@
+# LoopSeg-X (Intellindust AI Lab's LoopDVR, a looped transformer, Apache-2.0) next to YOLO26x-seg on one video,
+# side by side, PyTorch FP16 at 640x640. One DGX Spark. The image holds the LoopDVR source and checkpoint
+# (pinned commit, sha256-checked); YOLO26x-seg comes from Ultralytics' Hugging Face repo.
+image: dgx-spark-recipes/loopdvr:60fb9e6
+build: images/loopdvr
+model: Ultralytics/YOLO26
+revision: 070ac3c51435984d992ba92eb3f234daf4e4500d
+file: yolo26x-seg.pt
+script: scripts/loopdvr-seg.py
+memory: 32g

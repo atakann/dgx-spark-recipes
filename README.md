@@ -111,8 +111,29 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 |---|---|---|---|---|
 | `yolo26-tensorrt` | YOLO26s, TensorRT FP16, ByteTrack, one video | Ultralytics 8.4.192, TensorRT 11.2.1.2 | 1 | 164 FPS on a 1080p 30 FPS clip |
 | `yolo26-deepstream` | YOLO26s, TensorRT FP16, NvSORT, N videos in one pipeline | DeepStream 9.2, TensorRT 10.16.1 | 1 | 16 videos at 33.4 FPS each |
+| `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-01
+
+#### LoopSeg-X (LoopDVR) next to YOLO26x-seg on one video
+
+`vision/loopdvr-seg` runs Intellindust AI Lab's LoopSeg-X (LoopDVR, a looped transformer: the same layers run
+several times, 36.7M parameters) and Ultralytics' YOLO26x-seg (70.7M) on every frame of one video and writes them
+side by side. Both run in PyTorch eager, FP16, at 640x640, confidence 0.45 and up. LoopDVR is plain PyTorch with no
+CUDA extensions, so it runs on the NGC PyTorch 26.08 of the Ultralytics arm64 image as it is. The image holds the
+LoopDVR source at `60fb9e6` and `loopseg-x.pth` from the authors' weights release (sha256 `7e6c4bef`, checked at
+build, loaded with `weights_only=True`); `yolo26x-seg.pt` comes from `Ultralytics/YOLO26` (sha256 `92b3de00`).
+
+On DeepStream's 1080p 30 FPS sample clip (1443 frames), median time per frame with preprocessing and mask
+postprocessing, after 20 warm-up frames: LoopSeg-X 28.8 ms (35 FPS), YOLO26x-seg 10.5 ms (96 FPS); 576 MiB peak
+GPU memory for both. LoopDVR is Apache-2.0; YOLO26 and Ultralytics are AGPL-3.0.
+
+```bash
+./run-recipe.sh vision/loopdvr-seg --setup
+./run-recipe.sh vision/loopdvr-seg -- --source out/my.mp4
+```
 
 ### 2026-11-28
 
