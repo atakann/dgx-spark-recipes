@@ -78,6 +78,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `hy4-flash-nvfp4-vllm-tp2` | Hy4-flash 220B-A12B (Tencent), NVFP4 experts and FP8 Engram tables ([atakans](https://huggingface.co/atakans/Hy4-flash-NVFP4)), DFly 5, TP=2 with expert parallel | vLLM 77766db (hy4-flash image) + six files | 2 | 36-38 tok/s on JSON, code, rewrites; 17 on stories |
 | `mimo-v2.6-flash-nvfp4-vllm-tp2` | MiMo-V2.6-Flash-RL 309B-A15B (Xiaomi), NVIDIA's NVFP4 build, MTP 3, TP=2 | vLLM nightly f2f9edcac + two files (vllm#70196) | 2 | 38-44 tok/s on JSON, code, rewrites; 28 at 128K |
 | `ling-3.2-air-nvfp4-vllm` | Ling-3.2-air 124B-A5.5B (inclusionAI), primitive-ai's NVFP4 build, MTP 3, KDA linear attention | vLLM nightly f2f9edcac (the MiMo image) | 1 | 44-50 tok/s on JSON, code, rewrites; 26 at 128K |
+| `ernie-5.5-flash-preview-vllm-tp2` | ERNIE-5.5-Flash-Preview 280B-A14B (Baidu), Baidu's FP8 build with MXFP4 experts, DSpark 7, TP=2 with expert parallel. **Patched:** one attention file of Baidu's plugin is changed so it runs on GB10 (see the changelog) | vLLM 5df63a7 + vLLM-ERNIE ba322a5 + one patched file | 2 | 30-45 tok/s on JSON, code, rewrites; 18 without the draft |
 
 ### Image (`image/`)
 
@@ -114,6 +115,31 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-02
+
+#### ERNIE-5.5-Flash-Preview on two Sparks, with a patch
+
+`llm/ernie-5.5-flash-preview-vllm-tp2` serves Baidu's ERNIE-5.5-Flash-Preview (280B total, 14B active, Baidu's FP8
+build with MXFP4 experts) on two Sparks with vLLM and Baidu's vLLM-ERNIE plugin, TP=2 with expert parallel over the
+QSFP link, FP8 KV and the model's DSpark drafter (7 tokens).
+
+**This recipe carries a patch.** The plugin at `ba322a5` does not start on compute capability 12 (GB10, RTX 50, RTX PRO):
+its DSA layers ask for the FLASHMLA_SPARSE backend, which has no sm_12x build. `images/vllm-ernie/attention.py`
+replaces one file of the plugin: the HCA layers use vLLM's `DeepseekV4FlashInferSM120Attention`, and the DSA layers
+use a FlashInfer SM120 sparse MLA impl that passes the per-head attention sink (heads padded to 8 for prefill, sink
+-inf on the pad heads). Everything else is Baidu's plugin as released and the official vLLM image by digest. It is
+my change, not Baidu's; until the plugin supports capability 12, this is how it runs on a Spark.
+
+Measured 2026-11-26, one user, thinking off, temperature 0: JSON 44.6, code 30.4, rewrite 29.7, explain 25.0, story
+17.7 tok/s; 18.3 without the drafter; prefill 1,236 / 1,272 / 1,295 tok/s at 32K / 64K / 128K. GPQA Diamond 81.3%,
+IFEval 90.2% (thinking off, 16K cap). Clean start on 2026-12-02 with the command below: image build and copy 2.5 min
+with the model in the cache, ready 21 min later (kernel autotune), lowest free memory 17 GiB on the head; `17 * 23`
+answered 391. The model is Apache-2.0.
+
+```bash
+WORKER=<second Spark> ./run-recipe.sh llm/ernie-5.5-flash-preview-vllm-tp2 --setup
+```
 
 ### 2026-12-01
 

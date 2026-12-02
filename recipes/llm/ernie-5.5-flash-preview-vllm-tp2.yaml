@@ -1,0 +1,18 @@
+# PATCHED. ERNIE-5.5-Flash-Preview (Baidu, 280B total, 14B active, FP8 with MXFP4 experts) on two DGX Sparks: vLLM with Baidu's
+# vLLM-ERNIE plugin and a one-file change so its attention runs on GB10 (images/vllm-ernie), TP=2 with expert parallel
+# over the QSFP link, FP8 KV, the model's DSpark drafter with 7 tokens. Run it on the first Spark with
+# WORKER=<ssh host of the second Spark>; --setup builds the image, copies it and downloads the model on both.
+# Measured 2026-11-26, one user, thinking off, temperature 0: JSON 44.6, code 30.4, rewrite 29.7, explain 25.0,
+# story 17.7 tok/s; 18.3 tok/s without the drafter; prefill 1,236 / 1,272 / 1,295 tok/s at 32K / 64K / 128K.
+# GPQA Diamond 81.3%, IFEval 90.2% (thinking off, 16K cap).
+# Thinking is on by default; turn it off with chat_template_kwargs {"enable_thinking": false}.
+type: server
+sparks: 2
+image: dgx-spark-recipes/vllm-ernie:ba322a5
+build: images/vllm-ernie
+model: baidu/ERNIE-5.5-Flash-Preview
+revision: ace1100dcde7bf4eb06add6ae11ce4f43a11ddfe
+memory: 112g
+cache: true
+env: VLLM_ENGINE_READY_TIMEOUT_S=3600
+args: {model} --served-model-name ernie-5.5-flash --trust-remote-code --tensor-parallel-size 2 --enable-expert-parallel --kv-cache-dtype fp8 --max-model-len 65536 --max-num-seqs 16 --gpu-memory-utilization 0.75 --reasoning-parser ernie5 --tool-call-parser ernie5 --enable-auto-tool-choice --speculative-config {"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic"}
