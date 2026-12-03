@@ -1,0 +1,12 @@
+# MiniCPM5-15B-A2.5B (OpenBMB, 15B MoE, 2.5B active, Apache-2.0) on one DGX Spark: the official BF16 weights with
+# OpenBMB's DSpark draft (7 tokens) on a vLLM nightly that has MiniCPM5 support (#69127) and its tool parser fix
+# (#69128); the model card's serve command plus tool calling and a 131K window.
+# Thinking is on by default; turn it off per request with chat_template_kwargs {"enable_thinking": false}.
+type: server
+image: vllm/vllm-openai@sha256:4d062f862c8e905f99e5a0927d2833d042982e39e0ae2287b50e2500d0532cca
+model: openbmb/MiniCPM5-15B-A2.5B
+revision: 81279f7556c5ea854f405300225858684e5a047a
+draft: openbmb/MiniCPM5-15B-A2.5B-DSpark
+draft_revision: 085c6980b4773cfb99335368ea07603f66559505
+memory: 100g
+args: {model} --served-model-name MiniCPM5-15B-A2.5B --max-model-len 131072 --gpu-memory-utilization 0.60 --enable-auto-tool-choice --tool-call-parser minicpm5 --reasoning-parser qwen3 --speculative-config {"method":"dspark","model":"{draft}","num_speculative_tokens":7}

@@ -84,6 +84,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `mimo-v2.6-flash-nvfp4-vllm-tp2` | MiMo-V2.6-Flash-RL 309B-A15B (Xiaomi), NVIDIA's NVFP4 build, MTP 3, TP=2 | vLLM nightly f2f9edcac + two files (vllm#70196) | 2 | 38-44 tok/s on JSON, code, rewrites; 28 at 128K |
 | `ling-3.2-air-nvfp4-vllm` | Ling-3.2-air 124B-A5.5B (inclusionAI), primitive-ai's NVFP4 build, MTP 3, KDA linear attention | vLLM nightly f2f9edcac (the MiMo image) | 1 | 44-50 tok/s on JSON, code, rewrites; 26 at 128K |
 | `ernie-5.5-flash-preview-vllm-tp2` | ERNIE-5.5-Flash-Preview 280B-A14B (Baidu), Baidu's FP8 build with MXFP4 experts, DSpark 7, TP=2 with expert parallel. **Patched:** one attention file of Baidu's plugin is changed so it runs on GB10 (see the changelog) | vLLM 5df63a7 + vLLM-ERNIE ba322a5 + one patched file | 2 | 30-45 tok/s on JSON, code, rewrites; 18 without the draft |
+| `minicpm5-15b-a2.5b-dspark-vllm` | MiniCPM5-15B-A2.5B (OpenBMB, MoE, 2.5B active), official BF16 with OpenBMB's DSpark draft (7 tokens) | vLLM nightly 3d7020d | 1 | 87-94 tok/s on code, JSON, rewrites; 43 on stories |
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
 
@@ -124,6 +125,22 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 ## CHANGELOG
 
 ### 2026-12-03
+
+#### MiniCPM5-15B-A2.5B on one Spark
+
+`llm/minicpm5-15b-a2.5b-dspark-vllm` serves OpenBMB's MiniCPM5-15B-A2.5B (15B MoE, 2.5B active, Apache-2.0) from the
+official BF16 weights with OpenBMB's DSpark draft on a vLLM nightly (`3d7020d`) that has MiniCPM5 support
+(vllm-project/vllm#69127) and its tool parser fix (#69128): the model card's serve command plus tool calling and a
+131K window.
+
+Measured 2026-12-03, one user, thinking off, temperature 0, 300 tokens, best of 3: code 94.2, JSON 87.7, rewrite
+87.3, explain 59.1, story 42.7 tok/s (mean acceptance 2.2-5.3 of 7 drafts); prefill 3,764 / 2,682 / 1,728 tok/s at
+32K / 64K / 128K. GPQA Diamond 54.5% and IFEval 86.0% with thinking off (16K cap, about 600 tokens per answer).
+Clean start with the command below: ready in 108 s with the model in the cache, 42 GiB left free.
+
+```bash
+./run-recipe.sh llm/minicpm5-15b-a2.5b-dspark-vllm --setup
+```
 
 #### Flint 1.1 on one Spark, NVFP4 and Q8_0
 
