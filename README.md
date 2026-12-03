@@ -12,6 +12,11 @@ Every recipe:
 
 Not affiliated with NVIDIA or any model maker. Each model keeps its own license.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/recipes-map-dark.png">
+  <img alt="Every recipe by task and model, with its engines and whether it needs one or two Sparks" src="assets/recipes-map-light.png">
+</picture>
+
 ## Quick start
 
 ```bash
