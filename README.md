@@ -79,6 +79,8 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `mimo-v2.6-flash-nvfp4-vllm-tp2` | MiMo-V2.6-Flash-RL 309B-A15B (Xiaomi), NVIDIA's NVFP4 build, MTP 3, TP=2 | vLLM nightly f2f9edcac + two files (vllm#70196) | 2 | 38-44 tok/s on JSON, code, rewrites; 28 at 128K |
 | `ling-3.2-air-nvfp4-vllm` | Ling-3.2-air 124B-A5.5B (inclusionAI), primitive-ai's NVFP4 build, MTP 3, KDA linear attention | vLLM nightly f2f9edcac (the MiMo image) | 1 | 44-50 tok/s on JSON, code, rewrites; 26 at 128K |
 | `ernie-5.5-flash-preview-vllm-tp2` | ERNIE-5.5-Flash-Preview 280B-A14B (Baidu), Baidu's FP8 build with MXFP4 experts, DSpark 7, TP=2 with expert parallel. **Patched:** one attention file of Baidu's plugin is changed so it runs on GB10 (see the changelog) | vLLM 5df63a7 + vLLM-ERNIE ba322a5 + one patched file | 2 | 30-45 tok/s on JSON, code, rewrites; 18 without the draft |
+| `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
+| `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
 
 ### Image (`image/`)
 
@@ -115,6 +117,25 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-03
+
+#### Flint 1.1 on one Spark, NVFP4 and Q8_0
+
+`llm/flint-1.1-nvfp4-llamacpp` and `llm/flint-1.1-q8-llamacpp` serve Recursive's Flint 1.1 (39.8B MoE, 2.5B active,
+Apache-2.0) from ggml-org's GGUF files at `1b02bc8` on llama.cpp b12930 (`images/llama-cpp-b12930`, the first image here
+with Flint support, ggml-org/llama.cpp#30928), two slots of 131K, the model card's sampling. The official SGLang kit
+targets B300/H200 (FlashAttention-4's SM100 kernel), so it does not run on GB10 as it is.
+
+Measured 2026-12-02, one user, temperature 0, 300 tokens, best of 3 (Flint 1.1 always reasons): NVFP4 95.2-95.9 tok/s,
+Q8_0 66.6-68.5 tok/s on JSON, code, rewrite, explain and story; prefill 2,536 / 2,247 / 1,828 tok/s (NVFP4) and
+2,060 / 1,872 / 1,587 tok/s (Q8_0) at 32K / 64K / 128K, second turn of a 128K chat 0.34 s and 0.36 s. Clean start on
+2026-12-03 with the commands below: ready in 28 s (NVFP4) and 43 s (Q8_0) with the image cached, `17 * 23` answered 391.
+
+```bash
+./run-recipe.sh llm/flint-1.1-nvfp4-llamacpp --setup
+./run-recipe.sh llm/flint-1.1-q8-llamacpp --setup
+```
 
 ### 2026-12-02
 

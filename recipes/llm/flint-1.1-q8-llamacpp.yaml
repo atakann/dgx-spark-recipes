@@ -1,0 +1,11 @@
+# Flint 1.1 (Recursive, 39.8B MoE, 2.5B active, coding model, Apache-2.0) on one DGX Spark: ggml-org's Q8_0 GGUF
+# (42.4 GB) on llama.cpp b12930 built for sm_121, two slots of 131K, the model card's sampling (temperature 1.0,
+# top-p 0.95, top-k 20). Flint 1.1 always reasons; give replies a large max_tokens (the card says 32K for hard problems).
+type: server
+image: dgx-spark-recipes/llama-cpp:b12930-sm121
+build: images/llama-cpp-b12930
+model: ggml-org/Flint-v1.1-GGUF
+revision: 1b02bc87634fcb7d93250afdd9f4303f7aa118c8
+file: Flint-v1.1-Q8_0.gguf
+memory: 64g
+args: -m {model} --alias flint -ngl 999 -c 262144 -np 2 -fa on --jinja --metrics --temp 1.0 --top-p 0.95 --top-k 20
