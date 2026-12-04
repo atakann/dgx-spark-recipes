@@ -84,6 +84,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `mimo-v2.6-flash-nvfp4-vllm-tp2` | MiMo-V2.6-Flash-RL 309B-A15B (Xiaomi), NVIDIA's NVFP4 build, MTP 3, TP=2 | vLLM nightly f2f9edcac + two files (vllm#70196) | 2 | 38-44 tok/s on JSON, code, rewrites; 28 at 128K |
 | `ling-3.2-air-nvfp4-vllm` | Ling-3.2-air 124B-A5.5B (inclusionAI), primitive-ai's NVFP4 build, MTP 3, KDA linear attention | vLLM nightly f2f9edcac (the MiMo image) | 1 | 44-50 tok/s on JSON, code, rewrites; 26 at 128K |
 | `ernie-5.5-flash-preview-vllm-tp2` | ERNIE-5.5-Flash-Preview 280B-A14B (Baidu), Baidu's FP8 build with MXFP4 experts, DSpark 7, TP=2 with expert parallel. **Patched:** one attention file of Baidu's plugin is changed so it runs on GB10 (see the changelog) | vLLM 5df63a7 + vLLM-ERNIE ba322a5 + one patched file | 2 | 30-45 tok/s on JSON, code, rewrites; 18 without the draft |
+| `qwen4-35b-a3b-fp8-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), official FP8 | vLLM qwen4 image | 1 | 47.9 tok/s on code, 41 tok/s after a 128K prompt |
 | `minicpm5-15b-a2.5b-dspark-vllm` | MiniCPM5-15B-A2.5B (OpenBMB, MoE, 2.5B active), official BF16 with OpenBMB's DSpark draft (7 tokens) | vLLM nightly 3d7020d | 1 | 87-94 tok/s on code, JSON, rewrites; 43 on stories |
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
@@ -125,6 +126,22 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 ## CHANGELOG
 
 ### 2026-12-03
+
+#### Qwen4-35B-A3B on one Spark
+
+`llm/qwen4-35b-a3b-fp8-vllm` serves Qwen's official FP8 weights of Qwen4-35B-A3B (35B MoE, 3B active, Apache-2.0) on
+vLLM's dedicated `qwen4` image (pinned by digest; Qwen4 MoE support is not in vLLM main yet), with the MTP layer as
+a one-token draft, FP8 KV cache, a 128K window and the 20B n-gram table read from disk
+(`--engram-config {"disk_offload":true}`), which leaves 40 GiB free.
+
+Measured 2026-12-04, one user, thinking off, temperature 0, 300 tokens: JSON 49.5, code 47.9, rewrite 48.0, explain
+46.5, story 38.9 tok/s; after a 32K / 64K / 128K prompt 41 / 42 / 41 tok/s, prompts read at about 3,560 tok/s
+(Qwen Sparse Attention reads 2,048 chosen tokens per step). GPQA Diamond 74.7% and IFEval 81.0% with thinking off.
+Clean start with the command below: ready in 133 s with the model in the cache.
+
+```bash
+./run-recipe.sh llm/qwen4-35b-a3b-fp8-vllm --setup
+```
 
 #### MiniCPM5-15B-A2.5B on one Spark
 

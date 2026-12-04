@@ -18,7 +18,7 @@ NAMES = {
     "ernie-5.5-flash-preview": "ERNIE 5.5 Flash", "flint-1.1": "Flint 1.1", "glm-5.3-flash": "GLM-5.3-Flash",
     "hy4-flash": "Hy4-flash", "inkling-2-mini": "Inkling 2 Mini", "kolibri-1.1": "Kolibri 1.1",
     "ling-3.0-flash": "Ling-3.0-flash", "ling-3.2-air": "Ling-3.2-air", "mimo-v2.6-flash": "MiMo-V2.6-Flash",
-    "minicpm-v-4.7-35b-a3b": "MiniCPM-V 4.7", "minicpm5-15b-a2.5b": "MiniCPM5 15B-A2.5B", "minimax-h3-image-pe": "MiniMax-H3 prompt model",
+    "minicpm-v-4.7-35b-a3b": "MiniCPM-V 4.7", "minicpm5-15b-a2.5b": "MiniCPM5 15B-A2.5B", "qwen4-35b-a3b": "Qwen4 35B-A3B", "minimax-h3-image-pe": "MiniMax-H3 prompt model",
     "nanbeige4.3-33b": "Nanbeige4.3 33B", "nemotron-3.5-bolt": "Nemotron 3.5 Bolt",
     "nemotron-3.5-lightning": "Nemotron 3.5 Lightning", "nemotron-3.5-super-vl": "Nemotron 3.5 Super VL",
     "ornith-1.5-122b": "Ornith 1.5 122B", "qwen3.8-27b": "Qwen3.8-27B", "qwen3.8-flash-next": "Qwen3.8-Flash-Next",

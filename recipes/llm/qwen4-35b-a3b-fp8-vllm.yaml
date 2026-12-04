@@ -1,0 +1,9 @@
+# Qwen4-35B-A3B (Qwen, 35B MoE, 3B active, Apache-2.0) on one DGX Spark: Qwen's official FP8 weights (60 GB) on
+# vLLM's dedicated qwen4 image. MTP 1, FP8 KV cache, 128K window, the n-gram table read from disk. Thinking is on by
+# default; turn it off per request with chat_template_kwargs {"enable_thinking": false}.
+type: server
+image: vllm/vllm-openai@sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67
+model: Qwen/Qwen4-35B-A3B-FP8
+revision: 4d35041fcd017a5608bd83bb65388757919d029c
+memory: 100g
+args: {model} --served-model-name qwen4-35b-a3b --trust-remote-code --max-model-len 131072 --max-num-seqs 16 --gpu-memory-utilization 0.62 --kv-cache-dtype fp8 --enable-prefix-caching --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4 --speculative-config {"method":"mtp","num_speculative_tokens":1} --engram-config {"disk_offload":true}
