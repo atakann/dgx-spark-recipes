@@ -1,0 +1,12 @@
+# Cohere Transcribe 2, speech to text, on vLLM's cohere-asr-v2 image (official arm64 image by digest). One DGX Spark.
+# Measured 2026-12-08 on three Earnings-22 calls (61 min of audio, one call at a time, warm): WER 10.37, all 61 min in 7 s (533x real time).
+# Ready about 105 s after the start, lowest free memory 82 GiB. The repo has no Python files, so --trust-remote-code loads no code.
+# The model card's command sized for a Spark: 0.25 of the memory (about 30 GiB) and 64 sequences instead of 0.9 and 1,024.
+# The audio limits in "env" let one request carry a 20 min call (the defaults stop at shorter clips).
+type: server
+image: vllm/vllm-openai@sha256:de007a0f4871340058533c97cc9a8b5bfcf1d654c9a36287676930d826a4a326
+model: CohereLabs/cohere-transcribe-2.0-vllm
+revision: faabecdb2427a8a7d2ea1715927cb8cf8caf4f25
+memory: 48g
+env: HF_HUB_OFFLINE=1 VLLM_USE_V2_MODEL_RUNNER=1 VLLM_MAX_AUDIO_PREPROCESS_WORKERS=3 VLLM_MAX_AUDIO_DECODE_DURATION_S=4000 VLLM_MAX_AUDIO_CLIP_FILESIZE_MB=700 VLLM_MAX_AUDIO_DECODE_BYTES=536870912
+args: {model} --served-model-name cohere-transcribe-2 --trust-remote-code --max-num-seqs 64 --max-num-batched-tokens 16384 --gpu-memory-utilization 0.25

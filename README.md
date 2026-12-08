@@ -115,6 +115,9 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `drama-3` | Fish Audio Drama 3, text to speech | SGLang-Omni 22d4ace | 1 | 1.1× real time, one request |
 | `nemotron-3.5-transcribe-fp8` | NVIDIA Nemotron 3.5 Transcribe 30B-A4B, FP8, speech to text with word timestamps and speakers | vLLM 0.32.0 + NeMo Speech 2ed70ab | 1 | 29× real time, WER 11.19 on Earnings-22 |
 | `nemotron-3.5-transcribe-nvfp4` | same model, NVFP4 | vLLM 0.32.0 + NeMo Speech 2ed70ab | 1 | 33× real time, WER 11.85 on Earnings-22 |
+| `cohere-transcribe-2` | Cohere Transcribe 2, speech to text | vLLM cohere-asr-v2 image (5d531f7) | 1 | 533× real time, WER 10.37 on Earnings-22 |
+| `cohere-transcribe-2-nano` | Cohere Transcribe 2 Nano (450M) | vLLM cohere-asr-v2 image (5d531f7) | 1 | 1,229× real time, WER 10.66 on Earnings-22 |
+| `haru-122b-a10b-nvfp4` | Haru-122B-A10B-Preview, NVFP4, full-duplex speech (listens and speaks at once) | vLLM 0.32.0 + vLLM-Omni 0.32.0 + haru_vllm 91b2450 | 1 | 95 ms per 133 ms frame, one conversation in real time |
 
 ### Vision (`vision/`)
 
@@ -125,6 +128,63 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-08
+
+#### Haru-122B on one Spark: a model that listens and speaks at the same time
+
+`speech/haru-122b-a10b-nvfp4` serves higurashi-ai's Haru-122B-A10B-Preview (Apache-2.0), a full-duplex speech
+model made from Qwen3.5-122B-A10B: every 133 ms it takes one frame of your audio and gives back one frame of
+its own audio and text, so it can answer while you still talk. The weights are the official NVFP4 build
+(75 GB, no Python files in the repo). The engine is vLLM 0.32.0 with vLLM-Omni 0.32.0 and Haru's own
+`haru_vllm` plugin at commit 91b2450 (`images/haru`, on vLLM's official arm64 image). The plugin's dependency
+`sphn` has no arm64 wheel, so the image builds it against the system libopus.
+
+The serve command is the repo's one-GPU config as it is. Only the two start timeouts are raised, because the
+weights take about 10 min to load on a Spark and the defaults stop the start at 5 and 10 min.
+
+| | one conversation | two at once |
+|---|---|---|
+| time per 133 ms frame, median | 95 ms | 176 ms |
+| frames over 133 ms | 0 of 382 | 382 of 382 |
+
+One conversation holds real time; two do not. Ready 10 min after the command, lowest free memory 26 GiB.
+Haru ships without a voice: you give it a clip of the voice it speaks with (3 s to 3 min, a voice you have
+the right to use).
+
+```bash
+./run-recipe.sh speech/haru-122b-a10b-nvfp4 --setup
+docker exec -d haru-122b-a10b-nvfp4 python3 -m haru.server --backend vllm --vllm-url http://127.0.0.1:8000
+```
+
+Then open `http://localhost:8998` on the Spark. From another machine, forward the port first
+(`ssh -L 8998:127.0.0.1:8998 <spark>`): the browser gives the microphone only to localhost or HTTPS pages.
+
+#### Cohere Transcribe 2 and Transcribe 2 Nano on one Spark
+
+`speech/cohere-transcribe-2` and `speech/cohere-transcribe-2-nano` serve Cohere's two speech-to-text models
+(Apache-2.0) on vLLM's `cohere-asr-v2` image, the official arm64 build by digest. The command is the model
+card's, with 0.25 of the memory (about 30 GiB) and 64 sequences instead of 0.9 and 1,024. The audio limits in
+the recipe let one request carry a 20 min call. The repos hold no Python files, so `--trust-remote-code`
+loads no code.
+
+Measured on the same three Earnings-22 calls as Nemotron 3.5 Transcribe (61 min of audio, one call at a time,
+warm), scored with the Open ASR Leaderboard's normalizer:
+
+| model | WER | 61 min of audio in | ready after | lowest free memory |
+|---|---|---|---|---|
+| Cohere Transcribe 2 | 10.37 | 7 s, 533× real time | 106 s | 82 GiB |
+| Cohere Transcribe 2 Nano | 10.66 | 3 s, 1,229× | 101 s | 83 GiB |
+| Nemotron 3.5 Transcribe FP8 (11-02) | 11.19 | 126 s, 29× | | 32 GiB |
+
+The models write plain text: no word times and no speaker tags. The first call after a start is slower
+(3.3 s against 2.3 s for a 20 min call).
+
+```bash
+./run-recipe.sh speech/cohere-transcribe-2 --setup
+ffmpeg -i call.mp3 -ac 1 -ar 16000 call.wav
+curl -s localhost:8000/v1/audio/transcriptions -F model=cohere-transcribe-2 -F language=en -F file=@call.wav
+```
 
 ### 2026-12-03
 

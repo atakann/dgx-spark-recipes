@@ -1,0 +1,17 @@
+# Haru-122B-A10B-Preview (higurashi-ai, Apache-2.0): a full-duplex speech model. It listens and speaks at the same
+# time, one 133 ms frame of audio in and one out. 122B MoE with 10B active, from Qwen3.5-122B-A10B; this is the
+# official NVFP4 build (75 GB). One DGX Spark, vLLM 0.32.0 + vLLM-Omni 0.32.0 with Haru's plugin (images/haru).
+# The repo's one-GPU config as it is (2 sessions, 8 GiB cache, cutlass NVFP4 MoE kernel); the two timeouts are
+# raised because the weights take about 10 min to load here (the defaults are 5 and 10 min).
+# Measured 2026-12-08: ready in 10 min, lowest free memory 26 GiB. One conversation: 95 ms per frame (median,
+# 382 frames, none over 133 ms), so it holds real time. Two conversations at once: 176 ms per frame, not real time.
+# The weights repo has no Python files. The server speaks the realtime WebSocket API on /v1/realtime?duplex=1.
+type: server
+image: dgx-spark-recipes/haru:91b2450
+build: images/haru
+model: higurashi-ai/Haru-122B-A10B-Preview-NVFP4
+revision: f3a93aa31f8619e6978a17a4826302dae448c252
+memory: 108g
+network: host
+env: HF_HUB_OFFLINE=1
+args: {model} --omni --deploy-config /opt/haru/haru_vllm/haru_vllm/deploy/haru_122b_nvfp4.yaml --stage-init-timeout 2400 --init-timeout 2400
