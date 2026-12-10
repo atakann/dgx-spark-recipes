@@ -85,7 +85,8 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `ling-3.2-air-nvfp4-vllm` | Ling-3.2-air 124B-A5.5B (inclusionAI), primitive-ai's NVFP4 build, MTP 3, KDA linear attention | vLLM nightly f2f9edcac (the MiMo image) | 1 | 44-50 tok/s on JSON, code, rewrites; 26 at 128K |
 | `ernie-5.5-flash-preview-vllm-tp2` | ERNIE-5.5-Flash-Preview 280B-A14B (Baidu), Baidu's FP8 build with MXFP4 experts, DSpark 7, TP=2 with expert parallel. **Patched:** one attention file of Baidu's plugin is changed so it runs on GB10 (see the changelog) | vLLM 5df63a7 + vLLM-ERNIE ba322a5 + one patched file | 2 | 30-45 tok/s on JSON, code, rewrites; 18 without the draft |
 | `qwen4-35b-a3b-nvfp4-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), our NVFP4 build (atakans/Qwen4-35B-A3B-NVFP4, 36 GB) | vLLM qwen4 image | 1 | 54.2 tok/s on code, 48 tok/s after a 128K prompt |
-| `qwen4-35b-a3b-fp8-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), official FP8 | vLLM qwen4 image | 1 | 47.9 tok/s on code, 41 tok/s after a 128K prompt |
+| `qwen4-35b-a3b-fp8-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), official FP8, 12-07 MTP | vLLM qwen4 image | 1 | 58.3 tok/s on code, 44 tok/s after a 128K prompt |
+| `qwen4-35b-a3b-q8-llamacpp` | same model, unsloth's Q8_0 GGUF (60 GB) with the 12-07 MTP head, 256K window | llama.cpp b13043, built for sm_121 | 1 | 79 tok/s on code, 52 tok/s after a 128K prompt |
 | `minicpm5-15b-a2.5b-dspark-vllm` | MiniCPM5-15B-A2.5B (OpenBMB, MoE, 2.5B active), official BF16 with OpenBMB's DSpark draft (7 tokens) | vLLM nightly 3d7020d | 1 | 87-94 tok/s on code, JSON, rewrites; 43 on stories |
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
@@ -205,17 +206,35 @@ story 45.1 tok/s (11-16% above the FP8); after a 32K / 64K / 128K prompt 45 / 46
 #### Qwen4-35B-A3B on one Spark
 
 `llm/qwen4-35b-a3b-fp8-vllm` serves Qwen's official FP8 weights of Qwen4-35B-A3B (35B MoE, 3B active, Apache-2.0) on
-vLLM's dedicated `qwen4` image (pinned by digest; Qwen4 MoE support is not in vLLM main yet), with the MTP layer as
-a one-token draft, FP8 KV cache, a 128K window and the 20B n-gram table read from disk
-(`--engram-config {"disk_offload":true}`), which leaves 40 GiB free.
+vLLM's dedicated `qwen4` image (pinned by digest; Qwen4 MoE support is not in vLLM main yet), with Qwen's 2026-12-07
+MTP weights as a three-token draft (`index_share_for_mtp_iteration`, as in vLLM's own Qwen4 recipe), FP8 KV cache, a
+128K window and the 20B n-gram table read from disk (`--engram-config {"disk_offload":true}`), which leaves 39 GiB free.
 
-Measured 2026-12-04, one user, thinking off, temperature 0, 300 tokens: JSON 49.5, code 47.9, rewrite 48.0, explain
-46.5, story 38.9 tok/s; after a 32K / 64K / 128K prompt 41 / 42 / 41 tok/s, prompts read at about 3,560 tok/s
-(Qwen Sparse Attention reads 2,048 chosen tokens per step). GPQA Diamond 74.7% and IFEval 81.0% with thinking off.
-Clean start with the command below: ready in 133 s with the model in the cache.
+Measured 2026-12-10, one user, thinking off, temperature 0, 300 tokens: JSON 62.6, code 58.3, rewrite 57.1, explain
+52.7, story 33.4 tok/s (the old one-token draft: 49.5, 47.9, 48.0, 46.5, 38.9; free-form prose accepts fewer draft
+tokens, 1.9 against 3.4 on code); after a 32K / 64K / 128K prompt 40 / 40 / 44 tok/s, prompts read at about
+3,600 tok/s. GPQA Diamond 74.7% and IFEval 81.0% with thinking off (2026-12-04; the 12-07 update changed only the
+MTP layer). Clean start with the command below: ready in 151 s with the model in the cache.
 
 ```bash
 ./run-recipe.sh llm/qwen4-35b-a3b-fp8-vllm --setup
+```
+
+#### Qwen4-35B-A3B on llama.cpp
+
+`llm/qwen4-35b-a3b-q8-llamacpp` serves unsloth's Q8_0 GGUF of Qwen4-35B-A3B (60 GB in two parts, with Qwen's
+2026-12-07 MTP head inside the file) on llama.cpp b13043 built for the GB10 (`images/llama-cpp-b13043`). The MTP head
+drafts two tokens (`--spec-type draft-mtp --spec-draft-n-max 2`), one slot with a 256K window.
+
+Measured 2026-12-08 with these settings, median of three runs, one user, thinking off: code 79.3, JSON 84-87, rewrite
+73-76, explain 75, story 55 tok/s; after a 32K / 128K / 250K prompt 62 / 52 / 44 tok/s, prompts read at 1,800 tok/s
+at 32K and 1,410 tok/s at 250K (a 250K prompt takes 177 s), second turns in under 0.5 s. Writing is faster than the
+FP8 on vLLM; reading long prompts is about half as fast. Clean start with the command below on 2026-12-10: image
+built in 387 s, model downloaded and ready in 557 s, lowest free memory 51 GiB, MTP draft acceptance 76% on a code
+request.
+
+```bash
+./run-recipe.sh llm/qwen4-35b-a3b-q8-llamacpp --setup
 ```
 
 #### MiniCPM5-15B-A2.5B on one Spark
