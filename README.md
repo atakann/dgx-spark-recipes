@@ -86,7 +86,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `ernie-5.5-flash-preview-vllm-tp2` | ERNIE-5.5-Flash-Preview 280B-A14B (Baidu), Baidu's FP8 build with MXFP4 experts, DSpark 7, TP=2 with expert parallel. **Patched:** one attention file of Baidu's plugin is changed so it runs on GB10 (see the changelog) | vLLM 5df63a7 + vLLM-ERNIE ba322a5 + one patched file | 2 | 30-45 tok/s on JSON, code, rewrites; 18 without the draft |
 | `qwen4-35b-a3b-nvfp4-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), our NVFP4 build (atakans/Qwen4-35B-A3B-NVFP4, 36 GB) | vLLM qwen4 image | 1 | 54.2 tok/s on code, 48 tok/s after a 128K prompt |
 | `qwen4-35b-a3b-fp8-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), official FP8, 12-07 MTP | vLLM qwen4 image | 1 | 58.3 tok/s on code, 44 tok/s after a 128K prompt |
-| `qwen4-35b-a3b-q8-llamacpp` | same model, unsloth's Q8_0 GGUF (60 GB) with the 12-07 MTP head, 256K window | llama.cpp b13043, built for sm_121 | 1 | 79 tok/s on code, 52 tok/s after a 128K prompt |
+| `qwen4-35b-a3b-q8-llamacpp` | same model, unsloth's Q8_0 GGUF (60 GB) with the 12-07 MTP head, 256K window | llama.cpp b13043, built for sm_121 | 1 | 80 tok/s on code with 3 MTP drafts, 52 tok/s after a 128K prompt |
 | `minicpm5-15b-a2.5b-dspark-vllm` | MiniCPM5-15B-A2.5B (OpenBMB, MoE, 2.5B active), official BF16 with OpenBMB's DSpark draft (7 tokens) | vLLM nightly 3d7020d | 1 | 87-94 tok/s on code, JSON, rewrites; 43 on stories |
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
@@ -224,9 +224,14 @@ MTP layer). Clean start with the command below: ready in 151 s with the model in
 
 `llm/qwen4-35b-a3b-q8-llamacpp` serves unsloth's Q8_0 GGUF of Qwen4-35B-A3B (60 GB in two parts, with Qwen's
 2026-12-07 MTP head inside the file) on llama.cpp b13043 built for the GB10 (`images/llama-cpp-b13043`). The MTP head
-drafts two tokens (`--spec-type draft-mtp --spec-draft-n-max 2`), one slot with a 256K window.
+drafts three tokens (`--spec-type draft-mtp --spec-draft-n-max 3`), one slot with a 256K window.
 
-Measured 2026-12-08 with these settings, median of three runs, one user, thinking off: code 79.3, JSON 84-87, rewrite
+Why three drafts: a ladder from 0 to 8 drafts on 2026-12-11 (spark1, this recipe with only the draft count changed,
+one user, thinking off, Qwen's non-thinking sampling, median of 5 runs) put 3 first on average over five prompts.
+Three against two: code 79.6 vs 74.5, JSON 85.5 vs 78.9, rewrite 75.3 vs 69.2, explain 69.3 vs 66.5, story 48.2 vs
+51.9 tok/s (no draft: about 50 on every prompt). JSON keeps gaining up to 6 drafts, a story is fastest with 1.
+
+Measured 2026-12-08 with two drafts, median of three runs, one user, thinking off: code 79.3, JSON 84-87, rewrite
 73-76, explain 75, story 55 tok/s; after a 32K / 128K / 250K prompt 62 / 52 / 44 tok/s, prompts read at 1,800 tok/s
 at 32K and 1,410 tok/s at 250K (a 250K prompt takes 177 s), second turns in under 0.5 s. Writing is faster than the
 FP8 on vLLM; reading long prompts is about half as fast. Clean start with the command below on 2026-12-10: image

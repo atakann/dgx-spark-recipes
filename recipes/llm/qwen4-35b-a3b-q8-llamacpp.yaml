@@ -1,5 +1,5 @@
 # Qwen4-35B-A3B (Qwen, 35B MoE, 3B active, Apache-2.0) on one DGX Spark: unsloth's Q8_0 GGUF (60 GB, with Qwen's
-# 12-07 MTP head) on llama.cpp b13043 built for sm_121. MTP with 2 draft tokens, a 256K window, one slot. Thinking is
+# 12-07 MTP head) on llama.cpp b13043 built for sm_121. MTP with 3 draft tokens, a 256K window, one slot. Thinking is
 # on by default; turn it off per request with chat_template_kwargs {"enable_thinking": false}.
 type: server
 image: dgx-spark-recipes/llama-cpp:b13043-sm121
@@ -8,4 +8,4 @@ model: unsloth/Qwen4-35B-A3B-GGUF
 revision: 3260a77d6f04ad2a5b227b1915b6a1d148140fad
 include: Q8_0/*
 memory: 100g
-args: -m {model}/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --alias qwen4-35b-a3b --spec-type draft-mtp --spec-draft-n-max 2 -ngl 999 -c 262144 -np 1 -fa on --jinja --metrics
+args: -m {model}/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --alias qwen4-35b-a3b --spec-type draft-mtp --spec-draft-n-max 3 -ngl 999 -c 262144 -np 1 -fa on --jinja --metrics
