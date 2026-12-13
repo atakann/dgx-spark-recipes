@@ -1,0 +1,14 @@
+# ACE Music V1 Flash (ACE Music / TimeDomain): whole songs from a description and optional lyrics, 48 kHz stereo,
+# sung in 30 languages or instrumental. A looped Qwen3.5-2B writes music tokens (BF16, on vLLM, with its DSpark
+# drafter), a 2B DiT and a decoder turn them into audio. One DGX Spark.
+# Measured 2026-12-13 with this recipe from a clean --setup: 26.7-26.8 music tokens/s (real time is 25), a 60 s song
+# written in 56 s, 159-160 s per run with model loading, lowest free memory 89 GiB.
+# Weights: ACE Music v1 Flash Community License (outputs are yours; no imitating real singers or artists; a separate
+# license for music-generation services and above USD 500K revenue). Code: Apache-2.0.
+image: dgx-spark-recipes/acemusic:d51f48d9
+build: images/acemusic
+model: ACE-Music/ACE-Music-V1-Flash
+revision: 24af681c6be59f85cca8213a898de2e0b854ea04
+include: config.json lm/* drafter/* dit/* decoder/* LICENSE
+memory: 64g
+script: scripts/ace-music.py

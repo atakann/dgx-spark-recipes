@@ -120,6 +120,12 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `cohere-transcribe-2-nano` | Cohere Transcribe 2 Nano (450M) | vLLM cohere-asr-v2 image (5d531f7) | 1 | 1,229× real time, WER 10.66 on Earnings-22 |
 | `haru-122b-a10b-nvfp4` | Haru-122B-A10B-Preview, NVFP4, full-duplex speech (listens and speaks at once) | vLLM 0.32.0 + vLLM-Omni 0.32.0 + haru_vllm 91b2450 | 1 | 95 ms per 133 ms frame, one conversation in real time |
 
+### Audio (`audio/`)
+
+| recipe | model | engine | Sparks | speed |
+|---|---|---|---|---|
+| `ace-music-v1-flash` | ACE Music V1 Flash, songs with vocals or instrumental from a description and lyrics, 48 kHz stereo | vLLM nightly a7969e71 + ACE Music d51f48d9 | 1 | 60 s of song written in 56 s (26.7 music tokens/s) |
+
 ### Vision (`vision/`)
 
 | recipe | model | engine | Sparks | speed |
@@ -129,6 +135,34 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-13
+
+#### ACE Music V1 Flash on one Spark: whole songs from a description
+
+`audio/ace-music-v1-flash` runs ACE Music V1 Flash, a model that writes songs with vocals in 30 languages, or
+instrumental music, from a short description and optional lyrics, at 48 kHz stereo. Three models run in a chain: a
+looped Qwen3.5-2B (its middle 8 layers run twice per token) writes 25 music tokens per second of audio, with a small
+DSpark drafter, and a 2B DiT and a decoder turn the tokens into sound. The language model runs on vLLM, the DiT and
+decoder in PyTorch (`images/acemusic`: vLLM's nightly arm64 image by digest, ACE Music's code at d51f48d9). The
+recipe downloads only the folders this setup reads, 13.7 GB of the repo.
+
+| | per run |
+|---|---|
+| music tokens per second | 26.7-26.8 (real time is 25) |
+| a 60 s song, written | 56 s |
+| whole run with model loading | 159-160 s |
+| lowest free memory | 89 GiB |
+
+```bash
+./run-recipe.sh audio/ace-music-v1-flash --setup -- --caption "Warm jazz piano trio, brushed drums, upright bass" --seconds 60
+./run-recipe.sh audio/ace-music-v1-flash -- --caption "Acoustic folk, warm male vocals, fingerpicked guitar" --lyrics /out/lyrics.txt
+```
+
+The song lands in `out/song.wav` (`--name` changes it); a lyrics file goes into `out/` first, with `[verse]` and
+`[chorus]` lines. Describe the style in words and leave out the names of real singers and artists: the weights come
+under the ACE Music v1 Flash Community License, which forbids imitating them and asks for a separate license for
+music-generation services and above USD 500K of yearly revenue. The outputs are yours.
 
 ### 2026-12-08
 
