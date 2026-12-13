@@ -9,7 +9,7 @@ import re
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TASKS = [("llm", "LLM servers"), ("image", "Image"), ("video", "Video"), ("speech", "Speech"), ("vision", "Vision")]
+TASKS = [("llm", "LLM servers"), ("image", "Image"), ("video", "Video"), ("speech", "Speech"), ("audio", "Audio"), ("vision", "Vision")]
 ENGINES = {"vllm": "vLLM", "sglang": "SGLang", "llamacpp": "llama.cpp", "tensorfold": "TensorFold", "flare": "Flare",
            "strata": "Edge0"}
 # display names for the model part of a recipe file name (the rest of the name is quant, draft, engine, tp2)
@@ -24,7 +24,7 @@ NAMES = {
     "ornith-1.5-122b": "Ornith 1.5 122B", "qwen3.8-27b": "Qwen3.8-27B", "qwen3.8-flash-next": "Qwen3.8-Flash-Next",
     "ripple-65b-preview": "Ripple 65B", "flux-3-klein": "FLUX 3 Klein", "ming-image-0.2-design": "Ming-Image 0.2",
     "minimax-h3-image": "MiniMax-H3-Image", "qwen-image-2.1": "Qwen-Image 2.1", "fasth3-qad": "FastH3",
-    "ltx-2.5-distilled": "LTX 2.5", "drama-3": "Drama 3", "nemotron-3.5-transcribe": "Nemotron 3.5 Transcribe", "cohere-transcribe-2": "Cohere Transcribe 2", "haru-122b": "Haru 122B",
+    "ltx-2.5-distilled": "LTX 2.5", "drama-3": "Drama 3", "nemotron-3.5-transcribe": "Nemotron 3.5 Transcribe", "cohere-transcribe-2": "Cohere Transcribe 2", "haru-122b": "Haru 122B", "ace-music-v1-flash": "ACE Music V1 Flash",
     "loopdvr-seg": "LoopSeg-X", "yolo26-deepstream": "YOLO26 DeepStream", "yolo26-tensorrt": "YOLO26 TensorRT",
 }
 FONT = os.environ.get("FONT", "Inter")
