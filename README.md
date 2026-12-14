@@ -87,6 +87,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `qwen4-35b-a3b-nvfp4-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), our NVFP4 build (atakans/Qwen4-35B-A3B-NVFP4, 36 GB) | vLLM qwen4 image | 1 | 54.2 tok/s on code, 48 tok/s after a 128K prompt |
 | `qwen4-35b-a3b-fp8-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), official FP8, 12-07 MTP | vLLM qwen4 image | 1 | 58.3 tok/s on code, 44 tok/s after a 128K prompt |
 | `qwen4-35b-a3b-q8-llamacpp` | same model, unsloth's Q8_0 GGUF (60 GB) with the 12-07 MTP head, 256K window | llama.cpp b13043, built for sm_121 | 1 | 80 tok/s on code with 3 MTP drafts, 52 tok/s after a 128K prompt |
+| `qwen4-35b-a3b-exl3-8bpw-tabbyapi` | same model, our 8.0 bpw EXL3 ([atakans](https://huggingface.co/atakans/Qwen4-35B-A3B-EXL3-8.0bpw), 55 GB): 94.5% same next token as BF16, Q8_0 GGUF 93.1% | ExLlamaV3 1.7.3 + TabbyAPI 9c60108, built for sm_121 | 1 | 87-89 tok/s on code with MTP, about 50 without |
 | `minicpm5-15b-a2.5b-dspark-vllm` | MiniCPM5-15B-A2.5B (OpenBMB, MoE, 2.5B active), official BF16 with OpenBMB's DSpark draft (7 tokens) | vLLM nightly 3d7020d | 1 | 87-94 tok/s on code, JSON, rewrites; 43 on stories |
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
@@ -135,6 +136,24 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-14
+
+#### Qwen4-35B-A3B as an 8-bit EXL3 on ExLlamaV3
+
+`llm/qwen4-35b-a3b-exl3-8bpw-tabbyapi` serves our 8.0 bpw EXL3 of Qwen4-35B-A3B
+([atakans/Qwen4-35B-A3B-EXL3-8.0bpw](https://huggingface.co/atakans/Qwen4-35B-A3B-EXL3-8.0bpw)) with TabbyAPI as the
+OpenAI-compatible server and MTP drafting. Every transformer layer, the head and the n-gram table are at 8 bits. The
+image (`images/exllamav3-tabby`) builds ExLlamaV3 1.7.3 (cfb17699) for sm_121 in NGC PyTorch 26.07, pinned by digest,
+with TabbyAPI 9c601088.
+
+| | this EXL3 | unsloth Q8_0 GGUF |
+|---|---|---|
+| same next token as BF16, 512 / 4K / 16K tokens | 94.5 / 95.7 / 95.7% | 93.1 / 94.3 / 94.4% |
+| GPQA Diamond, IFEval (thinking off) | 70.2%, 83.9% | |
+| code, one user | 87-89 tok/s with MTP | |
+
+From a clean `--setup` on one Spark: image build and download in 846 s, ready 45 s later, lowest free 77 GiB.
 
 ### 2026-12-13
 

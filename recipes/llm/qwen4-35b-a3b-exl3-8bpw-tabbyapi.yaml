@@ -1,0 +1,14 @@
+# Qwen4-35B-A3B as an 8.0 bpw EXL3 (atakans/Qwen4-35B-A3B-EXL3-8.0bpw: every layer, the head and the n-gram table at
+# 8 bits) on ExLlamaV3 1.7.3 with TabbyAPI as the OpenAI-compatible server, MTP drafting on. One DGX Spark.
+# Quality against the BF16 model (WikiText-2, full vocabulary): 94.5% same next token at 512 tokens, 95.7% at 4K and
+# 16K (unsloth Q8_0 GGUF: 93.1 / 94.3 / 94.4%). GPQA Diamond 70.2%, IFEval 83.9% (thinking off).
+# Measured 2026-12-14 with this recipe from a clean --setup: image build and 55 GB download 846 s, ready 45 s later,
+# lowest free 77 GiB; code 87.6-89.0 tok/s with MTP (one user, thinking off); about 50 tok/s without a draft.
+# Model license: Apache-2.0 (Qwen). The tokenizer runs the Python files Qwen ships with the model.
+type: server
+image: dgx-spark-recipes/exllamav3-tabby:cfb1769-9c60108
+build: images/exllamav3-tabby
+model: atakans/Qwen4-35B-A3B-EXL3-8.0bpw
+revision: 3a2e19489fc49ed6f572950465cd929c249d8c0d
+memory: 100g
+args: --disable-auth true --model-dir /hf/hub/models--atakans--Qwen4-35B-A3B-EXL3-8.0bpw/snapshots --model-name 3a2e19489fc49ed6f572950465cd929c249d8c0d --max-seq-len 32768 --cache-size 32768 --draft-mode mtp

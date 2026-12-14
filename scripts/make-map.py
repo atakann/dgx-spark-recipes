@@ -11,7 +11,7 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TASKS = [("llm", "LLM servers"), ("image", "Image"), ("video", "Video"), ("speech", "Speech"), ("audio", "Audio"), ("vision", "Vision")]
 ENGINES = {"vllm": "vLLM", "sglang": "SGLang", "llamacpp": "llama.cpp", "tensorfold": "TensorFold", "flare": "Flare",
-           "strata": "Edge0"}
+           "strata": "Edge0", "tabbyapi": "ExLlamaV3"}
 # display names for the model part of a recipe file name (the rest of the name is quant, draft, engine, tp2)
 NAMES = {
     "arete-27b": "Arete 27B", "diffusiongemma-26b-a4b": "DiffusionGemma 26B", "edge0-145b": "Edge0 145B",
