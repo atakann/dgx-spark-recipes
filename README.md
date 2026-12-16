@@ -92,6 +92,16 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
 
+### Decision models (`decision/`)
+
+A decision model writes no text. It reads a state and a set of typed questions in one forward pass and returns the
+probability of each option, for routing, triage, tool choice or a yes/no gate in an agent. Serve it, then
+`POST /v1/systemone` (example in the CHANGELOG entry).
+
+| recipe | model | engine | Sparks | measured |
+|---|---|---|---|---|
+| `nemotron-3.5-decision-8b-nvfp4-vllm` | Nemotron 3.5 Decision 8B, NVFP4 (NVIDIA, 7 GB) | vLLM nemotron-3.5-decision-8b image (0.35 rc) | 1 | 90.7% on BANKING77, 223 ms a decision |
+
 ### Image (`image/`)
 
 | recipe | model | engine | Sparks | time |
@@ -136,6 +146,49 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-16
+
+#### Nemotron 3.5 Decision 8B on one Spark: the first decision model
+
+`decision/nemotron-3.5-decision-8b-nvfp4-vllm` serves NVIDIA's NVFP4 build of Nemotron 3.5 Decision 8B
+([nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4),
+OpenMDW-1.1) on vLLM's own image for it (arm64, pinned by digest). vLLM has the model built in, so no remote code
+runs. A read holds up to 32K tokens: the state, one question and its options.
+
+```bash
+./run-recipe.sh decision/nemotron-3.5-decision-8b-nvfp4-vllm --setup
+curl -s 127.0.0.1:8000/v1/systemone -H 'Content-Type: application/json' -d '{
+  "model": "nemotron-3.5-decision-8b",
+  "state": {"ticket": "My card was charged twice for the same order and the shop does not answer."},
+  "questions": {
+    "team": {"type": "choice", "instructions": "Which team should handle this ticket?",
+             "criteria": {"cards": "Card orders and delivery", "disputes": "Wrong or double charges",
+                          "fraud": "Stolen cards and fraud"}},
+    "refund": {"type": "noul", "instructions": "Is the customer asking for money back?"},
+    "urgency": {"type": "score", "instructions": "How urgent is it?",
+                "criteria": ["Can wait a week", "This week", "Today"]}}}'
+```
+
+The three question types and what this request returned on the Spark (472 input tokens, one pass per question):
+
+| type | returns | here |
+|---|---|---|
+| `choice` | the option and each option's probability | `disputes`, 0.999 |
+| `noul` | the probability of yes | 0.36 |
+| `score` | the expected level on the given scale and each level's probability | 0.88: "This week" at 0.86 |
+
+On the BANKING77 test split (3,080 bank messages, one `choice` question over 77 intents, ~2,000 tokens a read):
+
+| | Nemotron Decision NVFP4, this recipe | Nemotron Decision BF16 (same image, RTX 4090) |
+|---|---|---|
+| accuracy | 90.7% | 90.8% |
+| one decision alone | 223 ms | 221 ms |
+| most decisions a second | 3.6 (16 or 64 at once) | 4.9 |
+
+The work is all prefill: the options are in every read, so more requests at once add nothing past 16.
+From a clean `--setup` on one Spark: image and model download in 258 s, ready about 7 min after start (vLLM's
+start-up work, the weights load in seconds), lowest free 102 GiB.
 
 ### 2026-12-14
 

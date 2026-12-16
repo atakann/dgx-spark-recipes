@@ -1,0 +1,10 @@
+# Nemotron 3.5 Decision 8B (NVIDIA, OpenMDW-1.1) on one DGX Spark: NVIDIA's NVFP4 build (7 GB) on vLLM's
+# nemotron-3.5-decision-8b image (vLLM 0.35 rc, NemotronForDecision built in, no remote code).
+# A decision model writes no text: POST /v1/systemone with a state and typed questions (choice, noul, score),
+# and it returns each option's probability in one forward pass. 32K tokens a read.
+type: server
+image: vllm/vllm-openai@sha256:8e173ec0c0918def2fd7d651d5ab4cf5c19ed1c3c560acf3b9e23205963a6fb0
+model: nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4
+revision: ef1a265d1bb1cf78685ef48cf249a9e3e0b28535
+memory: 64g
+args: {model} --served-model-name nemotron-3.5-decision-8b --max-model-len 32768 --max-num-batched-tokens 32768 --gpu-memory-utilization 0.35
