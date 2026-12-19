@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Draw assets/recipes-map-{dark,light}.png: every committed recipe by task and model, with its engines and how many
-Sparks it needs. Run after adding a recipe: python3 scripts/make-map.py (needs Google Chrome for the PNG)."""
+Sparks it needs. Run after adding a recipe: python3 scripts/make-map.py (needs macOS with Google Chrome for the PNG)."""
 
 import html
 import os
@@ -87,28 +87,28 @@ def page(theme):
             eng = f'<span class="e">{html.escape(" · ".join(sorted(engines)))}</span>' if engines else ""
             rows.append(f'<div class="r"><span class="n">{html.escape(name)}</span>{badge}{eng}</div>')
         n = sum(1 for r in recipes() if r[0] == task)
-        cols.append(f'<div class="c {task}"><div class="h">{title} <span>{n}</span></div><div class="rr" style="grid-template-rows:repeat({(len(rows) + 1) // 2},auto)">{"".join(rows)}</div></div>')
+        cols.append(f'<div class="c {task}"><div class="h">{title} <span>{n}</span></div><div class="rr" style="grid-template-rows:repeat({-(-len(rows) // (3 if task == 'llm' else 1))},auto)">{"".join(rows)}</div></div>')
     return f"""<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family={FONT.replace(' ', '+')}:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-body{{margin:0;background:{t['bg']};font-family:'{FONT}',sans-serif;color:{t['text']};width:2000px}}
-.w{{padding:44px 48px}} .top{{display:flex;align-items:baseline;gap:18px;margin-bottom:26px}}
+body{{margin:0;background:{t['bg']};font-family:'{FONT}',sans-serif;color:{t['text']};width:1500px}}
+.w{{padding:40px 40px 36px}} .top{{display:flex;align-items:baseline;gap:18px;margin-bottom:26px}}
 .top b{{font-size:40px;font-weight:800;letter-spacing:-0.02em}} .top em{{font-style:normal;color:{t['green']}}} .top i{{font-style:normal;color:{t['dim']};font-size:24px}}
-.g{{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:start}} .side{{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
+.g{{display:grid;gap:16px}} .side{{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}}
 .c{{background:{t['card']};border:1px solid {t['line']};border-radius:14px;padding:18px 20px}}
 .llm .rows{{columns:2}} .h{{font-weight:800;font-size:24px;margin-bottom:12px;color:{t['green']}}}
 .h span{{color:{t['dim']};font-weight:600;font-size:20px;margin-left:6px}}
-.r{{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid {t['line']};font-size:19px;break-inside:avoid}}
-.n{{font-weight:600}} .e{{margin-left:auto;color:{t['dim']};font-family:'JetBrains Mono';font-size:14px;white-space:nowrap}}
+.r{{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid {t['line']};font-size:21px;break-inside:avoid}}
+.n{{font-weight:600;white-space:nowrap}} .e{{margin-left:auto;color:{t['dim']};font-family:'JetBrains Mono';font-size:14px;white-space:nowrap}}
 .b1,.b2{{font-family:'JetBrains Mono';font-weight:700;font-size:13px;border-radius:6px;padding:1px 6px}}
 .b1{{color:{t['green']};border:1.5px solid {t['green']}}} .b2{{color:{t['blue']};border:1.5px solid {t['blue']}}}
 .k{{margin-top:18px;color:{t['dim']};font-size:18px;display:flex;align-items:center;gap:8px}} .kk{{display:inline-flex;align-items:center;gap:8px;margin-left:22px}} .kk svg{{display:block}}
-.llm .rr{{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;column-gap:22px}}
+.llm .rr{{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-flow:column;column-gap:28px}}
 </style></head><body><div class="w">
 <div class="top"><b>dgx-spark-<em>recipes</em></b><i>{total} measured recipes · one or two DGX Sparks</i></div>
 <div class="g">{cols[0]}<div class="side">{''.join(cols[1:])}</div></div>
 <div class="k">Sparks needed: <span class="kk">{icon(1, t['text'])}<span class="b1">1</span>one Spark</span><span class="kk">{icon(2, t['text'])}<span class="b2">2</span>two Sparks over QSFP</span></div>
-</div></body></html>"""
+</div><script>document.fonts.ready.then(() => document.body.dataset.h = Math.ceil(document.querySelector('.w').getBoundingClientRect().height))</script></body></html>"""
 
 
 def main():
@@ -117,8 +117,13 @@ def main():
         src = ROOT / "assets" / f".map-{theme}.html"
         src.write_text(page(theme))
         out = pathlib.Path(os.environ.get("OUT", ROOT / "assets")) / f"recipes-map-{theme}.png"
-        subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--window-size=2000,700",
-                        "--virtual-time-budget=6000", f"--screenshot={out}", src.as_uri()], capture_output=True)
+        flags = [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--virtual-time-budget=6000"]
+        # the page tells its own height, so a longer list is never cut; headless Chrome needs a taller window than that
+        dom = subprocess.run([*flags, "--window-size=1500,2000", "--dump-dom", src.as_uri()], capture_output=True, text=True).stdout
+        h = int(re.search(r'data-h="(\d+)"', dom).group(1))
+        subprocess.run([*flags, "--force-device-scale-factor=2", f"--window-size=1500,{h + 200}", f"--screenshot={out}", src.as_uri()],
+                       capture_output=True)
+        subprocess.run(["sips", "-c", str(2 * h), "2998", "--cropOffset", "1", "1", str(out)], capture_output=True, check=True)
         src.unlink()
         print(out)
 
