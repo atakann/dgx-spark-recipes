@@ -1,0 +1,12 @@
+# Muse Glimmer 1.5 30B (Meta, dense, Apache-2.0) on one DGX Spark: Meta's own 4-bit GGUF (15.7 GB, trained for 4 bits) with
+# the DFlash2 draft model Meta ships in the same repo (1.9 GB, 15 draft tokens), on llama.cpp b13043 built for sm_121.
+# 256K window, one slot, text only. The model always thinks; set the level per request with
+# chat_template_kwargs {"reasoning_effort": "low"} (low, medium, high or xhigh, xhigh is the default).
+type: server
+image: dgx-spark-recipes/llama-cpp:b13043-sm121
+build: images/llama-cpp-b13043
+model: meta-models/Muse-Glimmer-1.5-30B-GGUF
+revision: 916bf4e6737f6e99751310a7d4c569f21da516aa
+include: *INT4-Q4_K.gguf
+memory: 60g
+args: -m {model}/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --model-draft {model}/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-type draft-dflash --spec-draft-n-max 15 -ngld 999 --alias muse-glimmer-1.5 -ngl 999 -c 262144 -np 1 -fa on --jinja --metrics

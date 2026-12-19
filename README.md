@@ -88,6 +88,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `qwen4-35b-a3b-fp8-vllm` | Qwen4-35B-A3B (Qwen, MoE, 3B active), official FP8, 12-07 MTP | vLLM qwen4 image | 1 | 58.3 tok/s on code, 44 tok/s after a 128K prompt |
 | `qwen4-35b-a3b-q8-llamacpp` | same model, unsloth's Q8_0 GGUF (60 GB) with the 12-07 MTP head, 256K window | llama.cpp b13043, built for sm_121 | 1 | 80 tok/s on code with 3 MTP drafts, 52 tok/s after a 128K prompt |
 | `qwen4-35b-a3b-exl3-8bpw-tabbyapi` | same model, our 8.0 bpw EXL3 ([atakans](https://huggingface.co/atakans/Qwen4-35B-A3B-EXL3-8.0bpw), 55 GB): 94.5% same next token as BF16, Q8_0 GGUF 93.1% | ExLlamaV3 1.7.3 + TabbyAPI 9c60108, built for sm_121 | 1 | 87-89 tok/s on code with MTP, about 50 without |
+| `muse-glimmer-1.5-30b-int4-llamacpp` | Muse Glimmer 1.5 30B (Meta, dense), Meta's 4-bit GGUF with Meta's DFlash2 draft, 256K window | llama.cpp b13043, built for sm_121 | 1 | 68-87 tok/s on JSON, code, rewrites; 24 on stories; 14 without the draft |
 | `minicpm5-15b-a2.5b-dspark-vllm` | MiniCPM5-15B-A2.5B (OpenBMB, MoE, 2.5B active), official BF16 with OpenBMB's DSpark draft (7 tokens) | vLLM nightly 3d7020d | 1 | 87-94 tok/s on code, JSON, rewrites; 43 on stories |
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
@@ -146,6 +147,43 @@ probability of each option, for routing, triage, tool choice or a yes/no gate in
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-20
+
+#### Muse Glimmer 1.5 30B with its DFlash2 draft on one Spark
+
+`llm/muse-glimmer-1.5-30b-int4-llamacpp` serves Meta's 4-bit GGUF of Muse Glimmer 1.5
+([meta-models/Muse-Glimmer-1.5-30B-GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF), Apache-2.0) on
+llama.cpp b13043, the same image as the Qwen4 Q8_0 recipe. The weights are 15.7 GB and were trained for 4 bits. The
+same repo holds a 1.9 GB DFlash2 draft model, and the recipe drafts 15 tokens a step with it.
+
+```bash
+./run-recipe.sh llm/muse-glimmer-1.5-30b-int4-llamacpp --setup
+curl -s 127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{
+  "model": "muse-glimmer-1.5", "chat_template_kwargs": {"reasoning_effort": "low"},
+  "messages": [{"role": "user", "content": "Write a binary search in Python with tests."}]}'
+```
+
+The model is dense, so every token reads all of the weights and the draft makes most of the speed. One user, reasoning
+effort low, temperature 0, up to 700 tokens, decode tok/s:
+
+| | rewrite | code | JSON | translate | explain | story |
+|---|---|---|---|---|---|---|
+| this recipe | 86.9 | 73.3 | 68.4 | 56.9 | 44.7 | 23.9 |
+| without the draft (llama.cpp b13358) | 14.0 | 13.9 | 13.9 | 14.3 | 13.9 | 13.9 |
+
+Long prompts, 256 tokens out:
+
+| prompt | first token | decode | first token of the next turn |
+|---|---|---|---|
+| 32K | 33.1 s | 28.9 tok/s | 0.5 s |
+| 64K | 69.2 s | 26.8 tok/s | 0.6 s |
+| 128K | 151.6 s | 23.4 tok/s | 0.7 s |
+
+- Thinking cannot be turned off. `reasoning_effort` takes `low`, `medium`, `high` and `xhigh`, and `xhigh` is the
+  default. Meta recommends `high` or `xhigh` for coding and agents.
+- Text only. Images and video need llama.cpp changes that were still open pull requests on this day.
+- From a clean `--setup` on one Spark: ready in 163 s with the image's build layers cached, lowest free 91 GiB.
 
 ### 2026-12-16
 
