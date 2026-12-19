@@ -1,0 +1,11 @@
+# Mistral 5 Nano Preview (NemoChonk 95B-A7B, Mistral 5 Ecosystem license) on one DGX Spark: Mistral's own MXFP4 weights (59 GB)
+# on a stock vLLM nightly, with the DGX Spark settings of vLLM's recipe and the model's built-in MTP head (3 draft tokens).
+# 256K window, text and images. The model always thinks; set "reasoning_effort" to low, high or max in the request.
+type: server
+image: vllm/vllm-openai@sha256:d10d253b820ba8ff78da6e3f5a0f79c21f32ca4b68dc6b21b81aa56504e1cd3c
+model: mistralai/NemoChonk-Nano-95B-A7B-Preview
+revision: 8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07
+memory: 105g
+cache: true
+env: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+args: {model} --served-model-name mistral-5-nano --tokenizer-mode mistral --config-format mistral --gpu-memory-utilization 0.65 --max-model-len 262144 --enable-auto-tool-choice --tool-call-parser mistral --reasoning-parser mistral --speculative-config {"method":"mtp","num_speculative_tokens":3}

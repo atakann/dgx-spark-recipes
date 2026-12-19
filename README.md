@@ -89,6 +89,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `qwen4-35b-a3b-q8-llamacpp` | same model, unsloth's Q8_0 GGUF (60 GB) with the 12-07 MTP head, 256K window | llama.cpp b13043, built for sm_121 | 1 | 80 tok/s on code with 3 MTP drafts, 52 tok/s after a 128K prompt |
 | `qwen4-35b-a3b-exl3-8bpw-tabbyapi` | same model, our 8.0 bpw EXL3 ([atakans](https://huggingface.co/atakans/Qwen4-35B-A3B-EXL3-8.0bpw), 55 GB): 94.5% same next token as BF16, Q8_0 GGUF 93.1% | ExLlamaV3 1.7.3 + TabbyAPI 9c60108, built for sm_121 | 1 | 87-89 tok/s on code with MTP, about 50 without |
 | `muse-glimmer-1.5-30b-int4-llamacpp` | Muse Glimmer 1.5 30B (Meta, dense), Meta's 4-bit GGUF with Meta's DFlash2 draft, 256K window | llama.cpp b13043, built for sm_121 | 1 | 68-87 tok/s on JSON, code, rewrites; 24 on stories; 14 without the draft |
+| `mistral-5-nano-mxfp4-vllm` | Mistral 5 Nano Preview (NemoChonk 95B-A7B), Mistral's MXFP4 weights, text and images, MTP 3, 256K window | vLLM nightly 9192bb29 | 1 | 21-28 tok/s on JSON, code, rewrites; 19 after a 128K prompt |
 | `minicpm5-15b-a2.5b-dspark-vllm` | MiniCPM5-15B-A2.5B (OpenBMB, MoE, 2.5B active), official BF16 with OpenBMB's DSpark draft (7 tokens) | vLLM nightly 3d7020d | 1 | 87-94 tok/s on code, JSON, rewrites; 43 on stories |
 | `flint-1.1-nvfp4-llamacpp` | Flint 1.1 39.8B-A2.5B (Recursive, coding), ggml-org's NVFP4 GGUF (22.6 GB), always reasons | llama.cpp b12930, built for sm_121 | 1 | 95-96 tok/s on every prompt, no draft |
 | `flint-1.1-q8-llamacpp` | same model, Q8_0 GGUF (42.4 GB) | llama.cpp b12930, built for sm_121 | 1 | 67-69 tok/s |
@@ -149,6 +150,37 @@ probability of each option, for routing, triage, tool choice or a yes/no gate in
 ## CHANGELOG
 
 ### 2026-12-20
+
+#### Mistral 5 Nano Preview on one Spark
+
+`llm/mistral-5-nano-mxfp4-vllm` serves Mistral's own MXFP4 weights of Mistral 5 Nano Preview
+([mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview), 95B with 6.7B
+active, 59 GB, Mistral 5 Ecosystem license) on a stock vLLM nightly, pinned by digest, with no patches. The flags are the
+DGX Spark settings of vLLM's own recipe, with the model's MTP head drafting 3 tokens.
+
+```bash
+./run-recipe.sh llm/mistral-5-nano-mxfp4-vllm --setup
+curl -s 127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{
+  "model": "mistral-5-nano", "reasoning_effort": "low",
+  "messages": [{"role": "user", "content": "Write a binary search in Python."}]}'
+```
+
+One user, reasoning effort low, temperature 1.0, up to 700 tokens, decode tok/s:
+
+| rewrite | code | translate | explain | JSON | story |
+|---|---|---|---|---|---|
+| 27.6 | 23.6 | 23.0 | 21.9 | 20.8 | 17.2 |
+
+| prompt | first token | decode | first token of the next turn |
+|---|---|---|---|
+| 64K | 39.5 s | 21.7 tok/s | 0.8 s |
+| 128K | 83.0 s | 19.1 tok/s | 1.3 s |
+
+- vLLM's notes ask for NVIDIA driver 595 or newer on the Spark. This ran on driver 580.173.02, text and images, without
+  a driver update.
+- Thinking cannot be turned off. `reasoning_effort` (low, high, max) goes in the request itself; the Mistral tokenizer
+  refuses `chat_template_kwargs`.
+- Ready in 279 s with the image and weights already on the Spark, lowest free 34 GiB.
 
 #### Muse Glimmer 1.5 30B with its DFlash2 draft on one Spark
 
