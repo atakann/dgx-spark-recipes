@@ -1,0 +1,21 @@
+# Hy4.1-flash (Tencent, 220B total with 64B of Engram tables, 11.3B active) on two DGX Sparks: RadixArk's NVFP4 build
+# (NVIDIA ModelOpt 0.49) with the Engram tables as FP8 rows and the ModelOpt settings in hf_quant_config.json, 164.9 GB,
+# on vLLM's official hy41-flash image, TP=2 with expert parallel over the QSFP link, with the model's DFly drafter
+# (7 tokens). Run it on the first Spark with WORKER=<ssh host of the second Spark>; --setup pulls the image, copies it
+# and downloads the model on both.
+# The image already has the SM120 attention and ModelOpt NVFP4 expert loading (vllm-project/vllm#68387), so no files
+# are added. The weights repo differs from RadixArk's in two ways: FP8 Engram rows, so the model fits two Sparks
+# (227 GB with BF16 tables), and hf_quant_config.json, since with the settings in config.json vLLM's DFly check sees
+# the BF16 drafter as quantized and stops. --enable-expert-parallel is needed: without it each Spark holds all experts.
+# Measured 2026-12-24, one user, thinking off, 700 tokens, temperature 1.0: code 55.6, JSON 48.6, rewrite 47.7,
+# explain 34.9, translate 23.9, story 21.5 tok/s; at 128K prefill 2,115 tok/s and decode 24.5. Lowest free memory
+# 13 to 14 GiB on each Spark with the 6G KV cache.
+# Thinking is on by default; turn it off with chat_template_kwargs {"reasoning_effort":"no_think"}.
+type: server
+sparks: 2
+image: vllm/vllm-openai@sha256:fce36dbf0fefea2f97cc90c9f19ca2d9acd2687044d33a7ffea31b9ddc9f0044
+model: atakans/Hy4.1-flash-NVFP4-Engram-FP8
+revision: d0d804950c214b287dae1505ee2bc8f235dbb08f
+memory: 112g
+cache: true
+args: {model} --served-model-name hy4.1-flash --tensor-parallel-size 2 --enable-expert-parallel --dtype bfloat16 --max-model-len 262144 --max-num-seqs 4 --max-num-batched-tokens 8192 --kv-cache-memory-bytes 6G --gpu-memory-utilization 0.85 --speculative-config {"num_speculative_tokens":7,"method":"dfly"} --limit-mm-per-prompt {"image":1,"video":0} --reasoning-parser hy_v4 --tool-call-parser hy_v4 --enable-auto-tool-choice

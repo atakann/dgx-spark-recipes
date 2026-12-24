@@ -81,6 +81,7 @@ WORKER=spark2 ./run-recipe.sh llm/qwen3.8-flash-next-fp4-vllm-tp2 --stop
 | `minimax-h3-image-pe-sglang` | MiniMax-H3-Image-PE (prompt expansion for MiniMax-H3-Image, a Qwen3.8-27B fine-tune), MiniMax's FP4 | SGLang nightly 7e31007a | 1 | a 200-300 word prompt in 44-47 s |
 | `edge0-145b-nvfp4-strata` | Edge0-145B, NVFP4 (Edge0), a latent sparse MoE rebuilt from Qwen3.8-Flash-Next, MTP 4 | Edge0 257ff84 (edge0-strata), built for sm_121 | 1 | 36-39 tok/s on JSON, code, rewrites; 24 on stories |
 | `hy4-flash-nvfp4-vllm-tp2` | Hy4-flash 220B-A12B (Tencent), NVFP4 experts and FP8 Engram tables ([atakans](https://huggingface.co/atakans/Hy4-flash-NVFP4)), DFly 5, TP=2 with expert parallel | vLLM 77766db (hy4-flash image) + six files | 2 | 36-38 tok/s on JSON, code, rewrites; 17 on stories |
+| `hy4.1-flash-nvfp4-vllm-tp2` | Hy4.1-flash 220B-A11.3B (Tencent), RadixArk's NVFP4 experts with the Engram tables as FP8 rows ([atakans](https://huggingface.co/atakans/Hy4.1-flash-NVFP4-Engram-FP8)), DFly 7, TP=2 with expert parallel | vLLM hy41-flash image (official, by digest) | 2 | 48-56 tok/s on JSON, code, rewrites; 24.5 at 128K |
 | `mimo-v2.6-flash-nvfp4-vllm-tp2` | MiMo-V2.6-Flash-RL 309B-A15B (Xiaomi), NVIDIA's NVFP4 build, MTP 3, TP=2 | vLLM nightly f2f9edcac + two files (vllm#70196) | 2 | 38-44 tok/s on JSON, code, rewrites; 28 at 128K |
 | `ling-3.2-air-nvfp4-vllm` | Ling-3.2-air 124B-A5.5B (inclusionAI), primitive-ai's NVFP4 build, MTP 3, KDA linear attention | vLLM nightly f2f9edcac (the MiMo image) | 1 | 44-50 tok/s on JSON, code, rewrites; 26 at 128K |
 | `ernie-5.5-flash-preview-vllm-tp2` | ERNIE-5.5-Flash-Preview 280B-A14B (Baidu), Baidu's FP8 build with MXFP4 experts, DSpark 7, TP=2 with expert parallel. **Patched:** one attention file of Baidu's plugin is changed so it runs on GB10 (see the changelog) | vLLM 5df63a7 + vLLM-ERNIE ba322a5 + one patched file | 2 | 30-45 tok/s on JSON, code, rewrites; 18 without the draft |
@@ -148,6 +149,27 @@ probability of each option, for routing, triage, tool choice or a yes/no gate in
 | `loopdvr-seg` | LoopSeg-X (LoopDVR) next to YOLO26x-seg, side by side, one video | NGC PyTorch 26.08, FP16 eager | 1 | 28.8 and 10.5 ms per 1080p frame |
 
 ## CHANGELOG
+
+### 2026-12-24
+
+#### Hy4.1-flash NVFP4 on two Sparks
+
+`llm/hy4.1-flash-nvfp4-vllm-tp2` runs Tencent's Hy4.1-flash (220B total with 64B of Engram tables, 11.3B active) from
+[atakans/Hy4.1-flash-NVFP4-Engram-FP8](https://huggingface.co/atakans/Hy4.1-flash-NVFP4-Engram-FP8):
+[RadixArk's NVFP4 build](https://huggingface.co/RadixArk/Hy4.1-flash-NVFP4) (NVIDIA ModelOpt 0.49) with two changes.
+The four Engram tables are FP8 rows with one BF16 scale per row, so the checkpoint is 164.9 GB instead of 227 GB and
+fits two Sparks; and the ModelOpt settings are in `hf_quant_config.json`, since with them in `config.json` vLLM's DFly
+check sees the BF16 drafter as quantized and stops ("DFly does not support quantized draft weights"). The image is
+vLLM's official `hy41-flash` image by digest with no files added: it already has the SM120 attention and ModelOpt
+NVFP4 expert loading (vllm-project/vllm#68387). `--enable-expert-parallel` is needed: without it each Spark holds all
+experts.
+
+Measured on two Sparks, one user, thinking off (`chat_template_kwargs {"reasoning_effort":"no_think"}`), DFly 7, 700
+tokens at temperature 1.0, median of 3: code 55.6, JSON 48.6, rewrite 47.7, explain 34.9, translate 23.9, story 21.5
+tok/s. Prefill 2,203 tok/s at 32K, 2,788 at 64K, 2,115 at 128K, where decode is 24.5 tok/s. GPQA Diamond 85.4% and
+IFEval 83.2% with thinking off at temperature 0 and a 16K cap; on GPQA the model still reasons in its answer, 2.8K
+tokens a question. From a clean clone with the model in the cache, `--setup` and the start took 8.5 minutes; the
+lowest free memory was 13 GiB on the first Spark and 14 GiB on the second with a 33K-token prompt.
 
 ### 2026-12-20
 
